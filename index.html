@@ -356,7 +356,7 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               Biblioteca Digital · Instituto Profesional IPLACEX
             </span>
-            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-snug mt-0.5">Panel de Análisis de Cursos</h1>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-snug mt-0.5">Panel de Datos Cursos</h1>
           </div>
         </div>
       </div>
@@ -419,7 +419,7 @@
           </span>
         </div>
         <h1 id="dashboard-title" class="text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
-          Panel de Datos: Búsqueda Efectiva de Información: Estrategias de Desarrollo Docente
+          Panel de Datos: Búsqueda de Información - Docentes
         </h1>
       </div>
 
@@ -851,7 +851,7 @@
     <!-- FOOTER INSTITUCIONAL EXACTO + BOTÓN BORRAR DATOS ABAJO A LA DERECHA -->
     <footer class="text-center text-xs text-slate-500 py-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
       <div class="font-medium text-slate-700">
-        © Instituto Profesional IPLACEX · Biblioteca Digital Iplacex - Cursos de Formación Transversal
+        © Instituto Profesional IPLACEX · Biblioteca Digital Iplacex - Cursos de Formación de Usuarios
       </div>
       <div class="flex items-center gap-2.5 flex-wrap justify-center">
         <div>
@@ -1118,6 +1118,11 @@
             </div>
           </div>
 
+          <!-- Nota de alcance local vs publicación compartida -->
+          <div class="bg-sky-50/70 border border-sky-200 rounded-xl px-3.5 py-2.5 text-[11px] text-slate-700 leading-snug">
+            <strong class="text-[#002B49]">¿Cómo verán los datos otros usuarios en Vercel?</strong> Las planillas que cargues aquí se guardan en tu navegador. Para publicarlas para todos en el enlace de Vercel, descarga tu respaldo en <strong>2. Editar / Mover → Publicar / Compartir Datos</strong> y guárdalo en Git (<code class="bg-white px-1 rounded">datos_panel.json</code>).
+          </div>
+
           <!-- Error / Warning General -->
           <div id="upload-global-error" style="display:none; background-color:#FEF2F2; border:1px solid #FECACA; color:#B91C1C;" class="text-xs font-semibold px-4 py-3 rounded-xl"></div>
 
@@ -1222,6 +1227,27 @@
               <button type="button" onclick="saveDirectEditFields()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#002B49] hover:bg-[#0077C8] text-white transition shadow-sm">
                 Guardar Ajustes Manuales
               </button>
+            </div>
+          </div>
+
+          <!-- Bloque 3: Publicar o Sincronizar Base de Datos Compartida (Git / Vercel) -->
+          <div id="edit-shared-sync-card" class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3">
+            <div>
+              <h3 class="text-xs font-extrabold text-[#002B49] uppercase tracking-wider">C. Publicar / Compartir Datos para Todos (Git y Vercel)</h3>
+              <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                Los cambios cargados en el navegador se guardan localmente. Para que todas las personas que abran el enlace vean los mismos cursos, exporta <code class="bg-white px-1 rounded border border-slate-200">datos_panel.json</code> y súbelo al repositorio en GitHub.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span id="shared-sync-status-label" class="text-[11px] font-bold text-[#002B49]"></span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="reloadSharedDataFromServer()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+                  Recargar datos publicados
+                </button>
+                <button type="button" onclick="exportSharedPanelJson()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm">
+                  Exportar datos_panel.json (Publicar todo)
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1486,6 +1512,7 @@
       busqueda: {
         id: 'busqueda',
         shortName: 'Búsqueda de Información',
+        titleName: 'Búsqueda de Información',
         subtitleTag: 'Curso 1 · Biblioteca Digital',
         fullTitle: 'Panel de Datos: Búsqueda Efectiva de Información: Estrategias de Desarrollo Docente',
         studentTitle: 'Panel de Datos: Búsqueda Efectiva de Información (Estudiantes)',
@@ -1507,6 +1534,7 @@
       ia: {
         id: 'ia',
         shortName: 'Alfabetización en IA',
+        titleName: 'Alfabetización IA',
         subtitleTag: 'Curso 2 · Inteligencia Artificial',
         fullTitle: 'Panel de Datos: Alfabetización en IA',
         studentTitle: 'Panel de Datos: Alfabetización en IA (Estudiantes)',
@@ -1528,6 +1556,7 @@
       informes: {
         id: 'informes',
         shortName: 'Elaboración de Informes Académicos',
+        titleName: 'Informes Académicos',
         subtitleTag: 'Curso 3 · Redacción Académica',
         fullTitle: 'Panel de Datos: Elaboración de Informes Académicos',
         studentTitle: 'Panel de Datos: Elaboración de Informes Académicos (Estudiantes)',
@@ -1712,6 +1741,8 @@
         activeAudience: 'docentes',
         globalMinParticipacion: 30,
         globalMinAprobacion: 60,
+        hasLocalEdits: false,
+        lastSyncedPublishedVersion: null,
         customCourses: [],
         customAudiences: [],
         courses: {}
@@ -1793,35 +1824,59 @@
       slot.aprobados = aprobCount;
     }
 
+    function hydrateStateFromParsed(parsed) {
+      const defaults = createDefaultState();
+      const customC = Array.isArray(parsed && parsed.customCourses) ? parsed.customCourses : [];
+      const customA = Array.isArray(parsed && parsed.customAudiences) ? parsed.customAudiences : [];
+      defaults.customCourses = customC;
+      defaults.customAudiences = customA;
+      rebuildDynamicRegistries(customC, customA);
+      ensureStateMatrixComplete(defaults);
+
+      if (parsed && parsed.courses) {
+        COURSE_IDS.forEach(cid => {
+          if (parsed.courses[cid]) {
+            AUDIENCE_IDS.forEach(aud => {
+              if (parsed.courses[cid][aud]) {
+                defaults.courses[cid][aud] = normalizeSlotAfterLoad(parsed.courses[cid][aud], cid, aud);
+              }
+            });
+          }
+        });
+      }
+      if (parsed && parsed.activeCourseId && COURSE_DEFS[parsed.activeCourseId]) defaults.activeCourseId = parsed.activeCourseId;
+      if (parsed && parsed.activeAudience && AUDIENCE_DEFS[parsed.activeAudience]) defaults.activeAudience = parsed.activeAudience;
+      if (parsed && typeof parsed.globalMinParticipacion === 'number') defaults.globalMinParticipacion = parsed.globalMinParticipacion;
+      if (parsed && typeof parsed.globalMinAprobacion === 'number') defaults.globalMinAprobacion = parsed.globalMinAprobacion;
+      if (parsed && typeof parsed.hasLocalEdits === 'boolean') defaults.hasLocalEdits = parsed.hasLocalEdits;
+      if (parsed && parsed.lastSyncedPublishedVersion) defaults.lastSyncedPublishedVersion = parsed.lastSyncedPublishedVersion;
+      return defaults;
+    }
+
+    function hasAnyLocalCustomData(state) {
+      if (!state) return false;
+      if (state.hasLocalEdits === true) return true;
+      if ((state.customCourses && state.customCourses.length > 0) || (state.customAudiences && state.customAudiences.length > 0)) return true;
+      for (const cid of Object.keys(state.courses || {})) {
+        for (const aud of Object.keys(state.courses[cid] || {})) {
+          const sl = state.courses[cid][aud];
+          if (!sl) continue;
+          if (cid === 'busqueda' && aud === 'docentes') {
+            if (sl.isCustomGrades || sl.isCustomSurvey) return true;
+          } else if (sl.participantes !== null || (sl.responses && sl.responses.length > 0)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     function loadPersistedState() {
       const defaults = createDefaultState();
       try {
         const rawV3 = localStorage.getItem(STORAGE_KEY);
         if (rawV3) {
-          const parsed = JSON.parse(rawV3);
-          const customC = Array.isArray(parsed.customCourses) ? parsed.customCourses : [];
-          const customA = Array.isArray(parsed.customAudiences) ? parsed.customAudiences : [];
-          defaults.customCourses = customC;
-          defaults.customAudiences = customA;
-          rebuildDynamicRegistries(customC, customA);
-          ensureStateMatrixComplete(defaults);
-
-          if (parsed && parsed.courses) {
-            COURSE_IDS.forEach(cid => {
-              if (parsed.courses[cid]) {
-                AUDIENCE_IDS.forEach(aud => {
-                  if (parsed.courses[cid][aud]) {
-                    defaults.courses[cid][aud] = normalizeSlotAfterLoad(parsed.courses[cid][aud], cid, aud);
-                  }
-                });
-              }
-            });
-          }
-          if (parsed.activeCourseId && COURSE_DEFS[parsed.activeCourseId]) defaults.activeCourseId = parsed.activeCourseId;
-          if (parsed.activeAudience && AUDIENCE_DEFS[parsed.activeAudience]) defaults.activeAudience = parsed.activeAudience;
-          if (typeof parsed.globalMinParticipacion === 'number') defaults.globalMinParticipacion = parsed.globalMinParticipacion;
-          if (typeof parsed.globalMinAprobacion === 'number') defaults.globalMinAprobacion = parsed.globalMinAprobacion;
-          return defaults;
+          return hydrateStateFromParsed(JSON.parse(rawV3));
         }
 
         // Migración desde v2 o v1
@@ -3361,19 +3416,12 @@
     function computeHeaderTitle(courseId, audience) {
       const def = COURSE_DEFS[courseId] || COURSE_DEFS.todos;
       const aDef = AUDIENCE_DEFS[audience] || AUDIENCE_DEFS.todos;
+      const audienceTitle = audience === 'todos' ? 'Todos los Perfiles' : aDef.label;
       if (courseId === 'todos') {
-        if (audience === 'todos') {
-          const allNames = AUDIENCE_IDS.length === 2
-            ? 'Docentes y Estudiantes'
-            : (AUDIENCE_IDS.length + ' Perfiles');
-          return 'Panel Consolidado General: Todos los Cursos · ' + allNames;
-        }
-        return 'Panel Consolidado: Todos los Cursos · ' + aDef.label;
+        return 'Panel Consolidado: Todos los Cursos - ' + audienceTitle;
       }
-      if (audience === 'docentes') return def.fullTitle;
-      if (audience === 'estudiantes') return def.studentTitle || (def.fullTitle + ' (Estudiantes)');
-      if (audience === 'todos') return def.allTitle || (def.fullTitle + ' (Consolidado)');
-      return 'Panel de Datos: ' + def.shortName + ' (' + aDef.label + ')';
+      const courseTitle = def.titleName || def.shortName;
+      return 'Panel de Datos: ' + courseTitle + ' - ' + audienceTitle;
     }
 
     function renderDashboard() {
@@ -3385,7 +3433,7 @@
       const view = buildAggregatedView(courseId, audience);
 
       const displayTitle = computeHeaderTitle(courseId, audience);
-      document.title = displayTitle;
+      document.title = 'Dashboard Cursos Biblioteca Digital Iplacex';
       document.getElementById('dashboard-title').textContent = displayTitle;
       renderSelectorsAndTheme(view);
 
@@ -4085,6 +4133,89 @@
       }
     }
 
+    async function syncSharedPublishedData(forceReload) {
+      if (!window.location || !window.location.protocol || !window.location.protocol.startsWith('http')) return false;
+      try {
+        const resp = await fetch('./datos_panel.json?v=' + Date.now(), { cache: 'no-store' });
+        if (!resp.ok) return false;
+        const payload = await resp.json();
+        if (!payload || !payload.state) return false;
+
+        const remoteVersion = payload.publishedVersion || 'base';
+        const localHasCustom = hasAnyLocalCustomData(appState);
+
+        if (!forceReload) {
+          if (localHasCustom && appState.hasLocalEdits) return false;
+          if (localHasCustom && !appState.lastSyncedPublishedVersion) return false;
+          if (appState.lastSyncedPublishedVersion === remoteVersion && localHasCustom) return false;
+        }
+
+        const prevCourse = appState.activeCourseId;
+        const prevAud = appState.activeAudience;
+        const hydrated = hydrateStateFromParsed(payload.state);
+        hydrated.hasLocalEdits = false;
+        hydrated.lastSyncedPublishedVersion = remoteVersion;
+        if (COURSE_DEFS[prevCourse]) hydrated.activeCourseId = prevCourse;
+        if (AUDIENCE_DEFS[prevAud]) hydrated.activeAudience = prevAud;
+
+        appState = hydrated;
+        persistState();
+        if (isSiteAuthenticated) renderDashboard();
+        updateSharedSyncStatusLabel();
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function updateSharedSyncStatusLabel() {
+      const lbl = document.getElementById('shared-sync-status-label');
+      if (!lbl) return;
+      if (appState.hasLocalEdits || hasAnyLocalCustomData(appState) && !appState.lastSyncedPublishedVersion) {
+        lbl.textContent = 'Estado: tienes datos locales cargados en este navegador (pendientes de publicar en Git).';
+      } else if (appState.lastSyncedPublishedVersion) {
+        lbl.textContent = 'Estado: sincronizado con datos publicados (' + String(appState.lastSyncedPublishedVersion).slice(0, 10) + ').';
+      } else {
+        lbl.textContent = 'Estado: usando datos base del panel.';
+      }
+    }
+
+    function exportSharedPanelJson() {
+      if (!isModalUnlocked) return;
+      const versionIso = new Date().toISOString();
+      const snapshotState = JSON.parse(JSON.stringify(appState));
+      snapshotState.hasLocalEdits = false;
+      snapshotState.lastSyncedPublishedVersion = versionIso;
+
+      const payload = {
+        publishedVersion: versionIso,
+        exportedAtLocale: new Date().toLocaleString('es-CL'),
+        state: snapshotState
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'datos_panel.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo datos_panel.json descargado. Súbelo al repo en Git para publicarlo a todos.');
+    }
+
+    async function reloadSharedDataFromServer() {
+      if (!isModalUnlocked) return;
+      const ok = await syncSharedPublishedData(true);
+      if (ok) {
+        populateEditSectionControls();
+        showToast('Se cargaron los datos compartidos publicados desde el servidor.');
+      } else {
+        showToast('No se encontró un archivo datos_panel.json remoto disponible en esta ruta.');
+      }
+    }
+
     function unlockMainPlatform() {
       isSiteAuthenticated = true;
       const loginScreen = document.getElementById('app-login-screen');
@@ -4092,6 +4223,7 @@
       if (loginScreen) loginScreen.classList.add('hidden');
       if (mainShell) mainShell.classList.remove('hidden');
       renderDashboard();
+      syncSharedPublishedData(false);
     }
 
     function toggleSiteLoginPasswordVisibility() {
@@ -4558,6 +4690,7 @@
 
       appState.activeCourseId = modalSelectedCourse;
       appState.activeAudience = modalSelectedAudience;
+      appState.hasLocalEdits = true;
       persistState();
       renderDashboard();
       closeUploadModal();
@@ -4597,6 +4730,7 @@
       document.getElementById('edit-move-target').innerHTML = buildSlotOptionsHtml(altKey);
       document.getElementById('edit-direct-slot').innerHTML = buildSlotOptionsHtml(currentKey);
       populateDirectEditFields();
+      updateSharedSyncStatusLabel();
     }
 
     function relabelResponsesForAudience(responses, audience) {
@@ -4732,6 +4866,7 @@
       dstSlot.lastUpdated = nowStr;
       appState.activeCourseId = dstCid;
       appState.activeAudience = dstAud;
+      appState.hasLocalEdits = true;
       persistState();
       renderDashboard();
       closeUploadModal();
@@ -4782,6 +4917,7 @@
       s.lastUpdated = new Date().toLocaleDateString('es-CL') + ' ' + new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
       appState.activeCourseId = cid;
       appState.activeAudience = aud;
+      appState.hasLocalEdits = true;
       persistState();
       renderDashboard();
       closeUploadModal();
@@ -4801,6 +4937,7 @@
             appState.courses[cid][aud] = createEmptySlot(cid);
           });
         });
+        appState.hasLocalEdits = true;
         persistState();
         renderDashboard();
         closeUploadModal();
@@ -4810,6 +4947,7 @@
         pairs.forEach(p => {
           appState.courses[p.courseId][p.audience] = createEmptySlot(p.courseId);
         });
+        appState.hasLocalEdits = true;
         persistState();
         renderDashboard();
         closeUploadModal();
@@ -4817,13 +4955,16 @@
       }
     }
 
-    function restoreFactoryDefaults() {
+    async function restoreFactoryDefaults() {
       if (!isModalUnlocked) return;
-      appState = createDefaultState();
-      persistState();
-      renderDashboard();
+      const restoredRemote = await syncSharedPublishedData(true);
+      if (!restoredRemote) {
+        appState = createDefaultState();
+        persistState();
+        renderDashboard();
+      }
       closeUploadModal();
-      showToast('Datos base originales restaurados correctamente.');
+      showToast('Datos base publicados restaurados correctamente.');
     }
 
     // Configurar Drag & Drop y tecla Escape
@@ -5341,6 +5482,7 @@
         ensureStateMatrixComplete(appState);
 
         appState.activeCourseId = cid;
+        appState.hasLocalEdits = true;
         persistState();
         renderDashboard();
         closeQuickAddModal();
@@ -5380,6 +5522,7 @@
         ensureStateMatrixComplete(appState);
 
         appState.activeAudience = aid;
+        appState.hasLocalEdits = true;
         persistState();
         renderDashboard();
         closeQuickAddModal();
@@ -5409,6 +5552,7 @@
       }
 
       ensureStateMatrixComplete(appState);
+      appState.hasLocalEdits = true;
       persistState();
       renderDashboard();
       renderQuickAddExistingList();
